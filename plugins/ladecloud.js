@@ -157,7 +157,7 @@ function members(cluster, candidates, known) {
 Monav.register({
   id: "de.ladecloud.ladeapp",
   name: "Ladecloud",
-  version: "1.2",
+  version: "1.3",
   author: "Monav",
   description: "Ladesäulen mit Live-Verfügbarkeit, Laden mit der Ladekarte, Ladehistorie und Rechnungen – mit einem Ladeapp-Konto. Inoffiziell, nur für den privaten Gebrauch.",
   provides: ["chargers", "charging"],
@@ -191,12 +191,15 @@ Monav.register({
   // MARK: Map
 
   async chargers({ position, roaming }) {
+    // The backend's `roaming` filter picks one side: true gives only roaming stations, false
+    // only the home network's. Both together come with no filter, as the Ladeapp asks.
+    const filter = roaming ? {} : { roaming: false };
     const answer = (await call("POST", "charge-stations/clusters", { body: {
       area: {
         latitudeDistance: fixed(LATITUDE_SPAN / 2), longitudeDistance: fixed(LONGITUDE_SPAN / 2),
         centerLocation: { latitude: fixed(position.latitude), longitude: fixed(position.longitude) },
       },
-      filter: { roaming },
+      filter,
       zoomLevel: ZOOM,
     } })).json();
 
@@ -217,7 +220,7 @@ Monav.register({
       try {
         nearby = (await call("POST", "charge-stations/geo-search", { body: {
           geoCoordinates: { latitude: fixed(cluster.latitude), longitude: fixed(cluster.longitude) },
-          filter: { roaming },
+          filter,
         } })).json().stationPreviewList || [];
       } catch (error) {
         continue;
