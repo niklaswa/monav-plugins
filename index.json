@@ -4,12 +4,13 @@
     {
       "id": "de.blitzer.map",
       "name": "blitzer.de",
-      "version": "1.3",
+      "version": "1.4",
       "description": "Blitzer, Polizeikontrollen und gemeldete Messstrecken von blitzer.de. Inoffiziell, nur für den privaten Gebrauch.",
       "provides": [
         "speedCameras"
       ],
       "hosts": [
+        "blitzerde-bff.atudo.org",
         "www.blitzer.de"
       ],
       "file": "plugins/blitzer.js"
