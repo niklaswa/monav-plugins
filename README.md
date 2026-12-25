@@ -6,7 +6,7 @@ selbst geschrieben.
 | Plugin | Liefert | Spricht mit |
 |---|---|---|
 | [GEVAS Ampeln](plugins/gevas.js) | Ampelprognosen (Düsseldorf u. a.) | `gruenzeit.gevas.eu`, `prognose.gevas.eu` |
-| [blitzer.de](plugins/blitzer.js) | Blitzer, Polizeikontrollen, gemeldete Messstrecken | `cdn2.atudo.net` |
+| [blitzer.de](plugins/blitzer.js) | Blitzer; mit Schlüssel aus Blitzer.de PRO, sonst von der Webkarte samt Polizeikontrollen und gemeldeten Messstrecken | `blitzerde-bff.atudo.org`, `www.blitzer.de` |
 | [Ladecloud](plugins/ladecloud.js) | Ladesäulen live, Laden mit der Ladekarte, Ladehistorie, Rechnungen (Ladeapp-Konto) | `backend.ladecloud.de` |
 | [OpenStreetMap](plugins/osm-tiles.js) | Karte fürs Display aus OpenStreetMap, für die Nacht abgedunkelt | `tile.openstreetmap.org` |
 | [MapTiler Dark](plugins/maptiler-tiles.js) | Karte fürs Display im Stil „Dataviz Dark“ (MapTiler-Schlüssel) | `api.maptiler.com` |
@@ -137,7 +137,7 @@ kostet Geld: Monav fragt vorher nach, nie ruft es das von selbst auf.
 
 | | |
 |---|---|
-| `fetch(url, { method, headers, body, json, binary })` | Antwort: `{ status, ok, headers, text, json(), base64 }`. Nur zu den `hosts`. `json:` schickt JSON, `binary: true` liefert den Inhalt als `base64` (PDFs, Bilder). |
+| `fetch(url, { method, headers, body, bodyBase64, json, binary })` | Antwort: `{ status, ok, headers, text, json(), base64 }`. Nur zu den `hosts`. `json:` schickt JSON, `bodyBase64:` rohe Bytes (als Base64 übergeben), `binary: true` liefert den Inhalt als `base64` (PDFs, Bilder). |
 | `Monav.storage.get(key)` / `.set(key, value)` | bleibt gespeichert (JSON-Werte) |
 | `Monav.secrets.get(key)` / `.set(key, value)` | im Schlüsselbund (Text), für Tokens und Passwörter |
 | `Monav.setting(key)` | was in den Einstellungsfeldern steht |
