@@ -43,10 +43,35 @@ function deviceId() {
   return id;
 }
 
+// Server clock minus ours, as the TrafficPilot app works it out: from the server's receive and
+// send times against ours, averaged over the last 30 answers. Forecast start times are the
+// server's; this puts them on the phone's clock.
+const offsets = [];
+let clockOffset = 0;
+
+function measureClock(answer, sent, received) {
+  const serverReceived = number(answer && answer.utcTimeReceived);
+  const serverSent = number(answer && answer.utcTime);
+  if (serverReceived == null || serverSent == null) return;
+  // Half the network time each way: ((server in - us out) - (us in - server out)) / 2.
+  offsets.push(((serverReceived - sent) - (received - serverSent)) / 2);
+  while (offsets.length > 30) offsets.shift();
+  clockOffset = offsets.reduce((sum, value) => sum + value, 0) / offsets.length;
+}
+
 async function post(url, body) {
+  const sent = Date.now();
   const response = await fetch(url, { method: "POST", headers: headers(), json: body });
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.text.slice(0, 160)}`);
-  return response;
+  return { response, sent, received: Date.now() };
+}
+
+// The answer as JSON, with the clock measured on the way.
+async function ask(url, body) {
+  const { response, sent, received } = await post(url, body);
+  const answer = response.json();
+  measureClock(answer, sent, received);
+  return answer;
 }
 
 function key() {
@@ -60,7 +85,7 @@ async function server(point) {
   }
   let url;
   try {
-    const response = await post(SELECTION, {
+    const { response } = await post(SELECTION, {
       key: key(), distance: 0, heading: point.heading, utcTime: Date.now(),
       longitude: point.longitude, altitude: 40, speed: point.speed, latitude: point.latitude,
     });
@@ -105,26 +130,31 @@ function forecast(text) {
 
 function signal(group) {
   if (group.sgUid == null) return null;
-  // The APK reads the lowest bits: level 1 is a second stop line inside the junction,
-  // operatesOnRequest 1 and 3 mean "green only when requested".
-  const request = (number(group.operatesOnRequest) || 0) & 7;
+  // Level is the stop line's place on the way ahead: 0 the next one, 1 the one after it as far
+  // as the server can tell — straight on (tried against OpenStreetMap, 2026-11-26).
+  // operatesOnRequest is a set of bits; the APK takes the lowest two, 1 and 3 meaning "green
+  // only when requested".
+  const request = (number(group.operatesOnRequest) || 0) & 3;
+  const start = number(group.startTime);
   return {
     id: String(group.sgUid),
     name: group.sgName || "",
     intersection: group.tlName || "",
     distance: number(group.distance),
-    level: (number(group.level) || 0) & 1,
+    level: number(group.level) || 0,
     onRequest: request === 1 || request === 3,
     turns: (group.turns || []).map(code => TURNS[code]).filter(Boolean),
     forecast: forecast(group.prediction),
-    start: number(group.startTime) || Date.now(),
+    // The last sample holds until here: seconds after start, often minutes past it.
+    duration: number(group.predictionDuration) || null,
+    start: start ? start - clockOffset : Date.now(),
   };
 }
 
 Monav.register({
   id: "de.gevas.trafficpilot",
   name: "GEVAS Ampeln",
-  version: "1.2",
+  version: "1.3",
   author: "Monav",
   description: "Ampelprognosen von GEVAS / TrafficPilot – Düsseldorf und weitere Städte. Inoffiziell, nur für den privaten Gebrauch.",
   provides: ["trafficLights"],
@@ -140,11 +170,10 @@ Monav.register({
     const base = await server(newest);
     if (!base) return null;
     const now = Date.now();
-    const response = await post(`${base}/v18`, {
+    const answer = await ask(`${base}/v18`, {
       utcTime: String(now), lsastate: 0, gpsRecords: records(track),
       uuid: deviceId(), key: key(), value: 0,
     });
-    const answer = response.json();
     const limit = number(answer.speedlimit);
     return {
       speedLimitKmh: limit && limit > 0 ? Math.round(limit * 3.6) : null,
@@ -158,11 +187,11 @@ Monav.register({
     const groups = [];
     // The server takes at most 50 ids per call.
     for (let start = 0; start < ids.length; start += 50) {
-      const response = await post(`${base}/v18/predForSg`, {
+      const answer = await ask(`${base}/v18/predForSg`, {
         sgUids: ids.slice(start, start + 50), uuid: deviceId(), key: key(),
         utcTime: String(Date.now()), lsastate: 0, value: 0,
       });
-      groups.push(...(response.json().predictionSignalgroups || []));
+      groups.push(...(answer.predictionSignalgroups || []));
     }
     return groups.map(signal).filter(Boolean);
   },
